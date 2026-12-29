@@ -8,6 +8,7 @@ const app = express();
 const PORT = process.env.PORT || 3001;
 const CATALOG_PATH = "./catalog.json";
 
+app.set("trust proxy", true);
 app.use(cors());
 app.use(express.json());
 
@@ -80,52 +81,5 @@ app.get("/stream/:id", async (req, res) => {
     }
 });
 
-// Proxy TeraBox m3u8 playlist with your server-side ndus cookie
-app.get("/proxy/terabox/:id", async (req, res) => {
-    try {
-        const catalog = loadCatalog();
-        const movie = catalog.find((m) => m.id === req.params.id);
-
-        if (!movie || !movie.terabox_path) {
-            return res.status(404).send("Movie or TeraBox path not found");
-        }
-
-        const playlistUrl =
-            `https://dm.1024terabox.com/api/streaming` +
-            `?path=${encodeURIComponent(movie.terabox_path)}` +
-            `&app_id=250528&clienttype=0&type=M3U8_FLV_264_480&vip=0`;
-
-        const response = await fetch(playlistUrl, {
-            headers: {
-                Cookie: process.env.TERABOX_COOKIE || "",
-                "User-Agent": "Mozilla/5.0",
-                Referer: "https://dm.1024terabox.com/",
-            },
-        });
-
-        if (!response.ok) {
-            return res
-                .status(response.status)
-                .send(`TeraBox responded with ${response.status}`);
-        }
-
-        const body = await response.text();
-
-        // Only return as an HLS playlist if it actually starts with #EXTM3U
-        if (!body.trim().startsWith("#EXTM3U")) {
-            res.setHeader("Content-Type", "application/json");
-            return res.status(502).send(body);
-        }
-
-        res.setHeader("Content-Type", "application/vnd.apple.mpegurl");
-        res.setHeader("Access-Control-Allow-Origin", "*");
-        return res.send(body);
-    } catch (err) {
-        console.error("TeraBox proxy error:", err);
-        res.status(500).send("Failed to fetch TeraBox playlist");
-    }
-});
-
-app.listen(PORT, () => {
-    console.log(`Lesflix worker listening on http://localhost:${PORT}`);
-});
+// 1. Proxy TeraBox m3u8 playlist and rewrite segment URLs through /proxy/segment
+app.get
