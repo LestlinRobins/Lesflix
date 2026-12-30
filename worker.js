@@ -2,7 +2,7 @@ import "dotenv/config";
 import fs from "fs";
 import express from "express";
 import cors from "cors";
-import { getStreamUrl } from "./b2-client.js";
+import { getStreamUrl, deleteFile } from "./b2-client.js";
 
 const app = express();
 const PORT = process.env.PORT || 3001;
@@ -162,7 +162,25 @@ app.get("/proxy/segment", async (req, res) => {
         res.status(500).send("Failed to proxy video segment");
     }
 });
+app.post("/admin/evict", async (req, res) => {
+    try {
+        const auth = req.headers.authorization;
+        if (!process.env.ADMIN_SECRET || auth !== `Bearer ${process.env.ADMIN_SECRET}`) {
+            return res.status(401).json({ error: "Unauthorized" });
+        }
 
+        const { b2_key } = req.body;
+        if (!b2_key) {
+            return res.status(400).json({ error: "b2_key is required" });
+        }
+
+        await deleteFile(b2_key);
+        return res.json({ status: "deleted", b2_key });
+    } catch (err) {
+        console.error("B2 eviction error:", err);
+        return res.status(500).json({ error: "Failed to delete file from B2", detail: err.message });
+    }
+});
 app.listen(PORT, () => {
     console.log(`Lesflix worker listening on http://localhost:${PORT}`);
 });

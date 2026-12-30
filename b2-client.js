@@ -7,6 +7,7 @@ import {
     GetObjectCommand,
 } from "@aws-sdk/client-s3";
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
+import { S3Client, GetObjectCommand, DeleteObjectCommand } from "@aws-sdk/client-s3";
 
 export const BUCKET = process.env.B2_BUCKET_NAME;
 
@@ -51,4 +52,13 @@ export async function getStreamUrl(key, expiresIn = 3600) {
         new GetObjectCommand({ Bucket: BUCKET, Key: key }),
         { expiresIn }
     );
+}
+
+export async function deleteFile(key) {
+    const command = new DeleteObjectCommand({
+        Bucket: process.env.B2_BUCKET_NAME,
+        Key: key,
+    });
+    await s3Client.send(command);
+    return { deleted: key };
 }
